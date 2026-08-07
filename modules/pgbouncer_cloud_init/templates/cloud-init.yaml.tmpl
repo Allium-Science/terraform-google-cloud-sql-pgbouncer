@@ -17,8 +17,22 @@ write_files:
       Description=Start PgBouncer
 
       [Service]
-      StandardOutput=file:/var/log/pgbouncer.log
-      StandardError=file:/var/log/pgbouncer.log
+      # append, not truncate: with Restart= set, each retry would otherwise wipe
+      # the log that explains why the previous attempt failed.
+      StandardOutput=append:/var/log/pgbouncer.log
+      StandardError=append:/var/log/pgbouncer.log
+
+      # Without this, a single transient failure is terminal. A `docker pull`
+      # that times out during boot (registry slow, DNS not yet settled) exits
+      # 125, systemd marks the unit failed, and nothing ever retries — the
+      # instance stays up with no listener on ${listen_port} indefinitely.
+      Restart=always
+      RestartSec=5
+
+      # `docker run --name` fails with exit 125 if the name is already taken, so
+      # a restart after an unclean stop would loop forever. `-` prefixes tolerate
+      # a non-zero exit when there is no container to remove.
+      ExecStartPre=-/usr/bin/docker rm -f pgbouncer
       ExecStart=/usr/bin/docker run \
         --name pgbouncer \
         --restart always \
@@ -27,7 +41,7 @@ write_files:
         -v /run/user/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro \
         ${image}
       ExecStop=/usr/bin/docker stop pgbouncer
-      ExecStopPost=/usr/bin/docker rm pgbouncer
+      ExecStopPost=-/usr/bin/docker rm pgbouncer
 runcmd:
   - systemctl daemon-reload
   - systemctl start pgbouncer.service
