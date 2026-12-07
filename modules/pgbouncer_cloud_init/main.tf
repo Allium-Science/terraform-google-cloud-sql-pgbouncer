@@ -1,8 +1,8 @@
 locals {
-  users        = [for u in var.users : ({ name = u.name, password = u.password })]
-  admins       = [for u in var.users : u.name if lookup(u, "admin", false) == true]
-  stats_users  = [for u in var.users : u.name if lookup(u, "stats_user", false) == true]
-  userlist     = templatefile("${path.module}/templates/userlist.txt.tmpl", { users = local.users })
+  users       = [for u in var.users : ({ name = u.name, password = u.password })]
+  admins      = [for u in var.users : u.name if lookup(u, "admin", false) == true]
+  stats_users = [for u in var.users : u.name if lookup(u, "stats_user", false) == true]
+  userlist    = templatefile("${path.module}/templates/userlist.txt.tmpl", { users = local.users })
   cloud_config = templatefile(
     "${path.module}/templates/pgbouncer.ini.tmpl",
     {
@@ -28,13 +28,15 @@ data "cloudinit_config" "cloud_config" {
   part {
     filename     = "cloud-init.yaml"
     content_type = "text/cloud-config"
-    content      = templatefile(
+    content = templatefile(
       "${path.module}/templates/cloud-init.yaml.tmpl",
       {
-        image       = "edoburu/pgbouncer:${var.pgbouncer_image_tag}"
-        listen_port = var.listen_port
-        config      = base64encode(local.cloud_config)
-        userlist    = base64encode(local.userlist)
+        config   = base64encode(local.cloud_config)
+        userlist = base64encode(local.userlist)
+        unit = base64encode(templatefile("${path.module}/templates/pgbouncer.service.tmpl", {
+          image       = "edoburu/pgbouncer:${var.pgbouncer_image_tag}"
+          listen_port = var.listen_port
+        }))
       }
     )
   }

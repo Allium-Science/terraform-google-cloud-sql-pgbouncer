@@ -1,0 +1,20 @@
+[Unit]
+Description=Start PgBouncer
+Requires=docker.service
+After=docker.service network-online.target
+
+[Service]
+Restart=always
+RestartSec=5
+StandardOutput=file:/var/log/pgbouncer.log
+StandardError=file:/var/log/pgbouncer.log
+# A container left from the previous boot holds the name; remove it first.
+ExecStartPre=-/usr/bin/docker rm -f pgbouncer
+ExecStart=/usr/bin/docker run \
+  --name pgbouncer \
+  -p ${listen_port}:${listen_port} \
+  -v /run/pgbouncer/userlist.txt:/etc/pgbouncer/userlist.txt:ro \
+  -v /run/pgbouncer/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro \
+  ${image}
+ExecStop=/usr/bin/docker stop pgbouncer
+ExecStopPost=/usr/bin/docker rm pgbouncer
